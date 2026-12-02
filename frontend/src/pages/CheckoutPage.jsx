@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import {
   CreditCard,
@@ -9,6 +9,7 @@ import {
   Lock,
   ArrowLeft,
   Sparkles,
+  AlertCircle,
 } from "lucide-react";
 import Input from "../components/common/Input";
 import Button from "../components/common/Button";
@@ -20,11 +21,12 @@ import { calculateNights } from "../utils/calculateNights";
 import { validatePhone, validateRequired, validateEmail } from "../utils/validateForm";
 import { formatCurrency } from "../utils/formatDate";
 import { HOTEL_INFO } from "../utils/initialData";
+import { getRoomAvailability } from "../utils/roomAvailability";
 
 export const CheckoutPage = () => {
   const [urlParams] = useSearchParams();
   const navigate = useNavigate();
-  const { rooms, selectedRoomForBooking, createBooking, searchParams } = useBooking();
+  const { rooms, bookings, selectedRoomForBooking, createBooking, searchParams } = useBooking();
   const { user } = useAuth();
 
   const initialRoomId = urlParams.get("roomId") || selectedRoomForBooking?.id || rooms[0]?.id;
@@ -102,6 +104,21 @@ export const CheckoutPage = () => {
 
   const advancePaid = calculateAdvance();
 
+  const availability = useMemo(
+    () => getRoomAvailability(room, checkIn, checkOut, bookings),
+    [room, checkIn, checkOut, bookings]
+  );
+
+  useEffect(() => {
+    setErrors((prev) => {
+      if (!prev.dates && !prev.availability) return prev;
+      const next = { ...prev };
+      delete next.dates;
+      delete next.availability;
+      return next;
+    });
+  }, [selectedRoomId, checkIn, checkOut]);
+
   const handleFormSubmit = (e) => {
     e.preventDefault();
 
@@ -116,6 +133,12 @@ export const CheckoutPage = () => {
 
     if (checkOut <= checkIn) {
       newErrors.dates = "Check-out date must be after check-in date";
+    } else {
+      const currentAvailability = getRoomAvailability(room, checkIn, checkOut, bookings);
+      if (!currentAvailability.available) {
+        newErrors.dates = currentAvailability.reason;
+        newErrors.availability = currentAvailability.reason;
+      }
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -287,6 +310,13 @@ export const CheckoutPage = () => {
 
                   {errors.dates && (
                     <p className="text-xs text-rose-600 font-medium">{errors.dates}</p>
+                  )}
+
+                  {!errors.dates && !availability.available && checkOut > checkIn && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{availability.reason}</span>
+                    </div>
                   )}
                 </div>
               </div>
@@ -545,6 +575,13 @@ export const CheckoutPage = () => {
                   )}
                 </div>
               </div>
+
+              {(errors.availability || errors.dates) && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{errors.availability || errors.dates}</span>
+                </div>
+              )}
 
               {/* Submit CTA Button */}
               <Button

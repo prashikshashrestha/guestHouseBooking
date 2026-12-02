@@ -17,14 +17,23 @@ import Modal from "../common/Modal";
 import Button from "../common/Button";
 import { formatCurrency } from "../../utils/formatDate";
 import { useBooking } from "../../context/BookingContext";
+import { isRoomAvailableForDates } from "../../utils/roomAvailability";
 
-export const RoomCard = ({ room }) => {
+export const RoomCard = ({ room, checkIn, checkOut }) => {
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const navigate = useNavigate();
-  const { setSelectedRoomForBooking } = useBooking();
+  const { bookings, searchParams, setSelectedRoomForBooking } = useBooking();
 
-  const isAvailable = room.status === "available";
+  const effectiveCheckIn = checkIn ?? searchParams?.checkIn;
+  const effectiveCheckOut = checkOut ?? searchParams?.checkOut;
+
+  const isAvailable = isRoomAvailableForDates(
+    room,
+    effectiveCheckIn,
+    effectiveCheckOut,
+    bookings
+  );
 
   const getStatusBadge = () => {
     switch (room.status) {
@@ -60,6 +69,12 @@ export const RoomCard = ({ room }) => {
 
   const handleBookNow = () => {
     setSelectedRoomForBooking(room);
+    if (effectiveCheckIn && effectiveCheckOut) {
+      navigate(
+        `/checkout?roomId=${room.id}&checkIn=${encodeURIComponent(effectiveCheckIn)}&checkOut=${encodeURIComponent(effectiveCheckOut)}`
+      );
+      return;
+    }
     navigate(`/checkout?roomId=${room.id}`);
   };
 
@@ -207,12 +222,13 @@ export const RoomCard = ({ room }) => {
           <Button
             size="sm"
             variant="primary"
+            disabled={!isAvailable}
             onClick={() => {
               setIsVideoModalOpen(false);
               handleBookNow();
             }}
           >
-            Proceed to Book
+            {isAvailable ? "Proceed to Book" : "Unavailable"}
           </Button>
         </div>
       </Modal>

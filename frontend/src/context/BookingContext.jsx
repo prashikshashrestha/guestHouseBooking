@@ -387,9 +387,24 @@ export const BookingProvider = ({ children }) => {
       prev.map((b) => (b.id === booking.id ? { ...b, status: "cancelled" } : b))
     );
 
-    const room = rooms.find((r) => r.roomNumber === booking.roomNumber);
-    if (room && room.status === "occupied") {
-      updateRoomStatus(room.id, "available");
+    // Only free the room if the cancelled booking was an active checked-in stay
+    // and no other checked-in stay exists for the same room.
+    if (booking.status === "checked_in") {
+      const room = rooms.find(
+        (r) => r.id === booking.roomId || r.roomNumber === booking.roomNumber
+      );
+      const hasOtherCheckedInStay =
+        room &&
+        bookings.some(
+          (b) =>
+            b.id !== booking.id &&
+            b.status === "checked_in" &&
+            (b.roomId === room.id || b.roomNumber === room.roomNumber)
+        );
+
+      if (room && room.status === "occupied" && !hasOtherCheckedInStay) {
+        updateRoomStatus(room.id, "available");
+      }
     }
   };
 

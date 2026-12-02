@@ -5,6 +5,7 @@ import RoomFilterBar from "../components/rooms/RoomFilterBar";
 import Loader from "../components/common/Loader";
 import { useBooking } from "../context/BookingContext";
 import { HOTEL_INFO } from "../utils/initialData";
+import { isRoomAvailableForDates } from "../utils/roomAvailability";
 
 export const RoomsPage = () => {
   const { rooms, bookings, searchParams, setSearchParams } = useBooking();
@@ -44,52 +45,7 @@ export const RoomsPage = () => {
 
   // Check if a room is free for the chosen date range
   const isRoomFree = useCallback(
-    (room) => {
-      if (!room) return false;
-
-      const today = new Date().toISOString().split("T")[0];
-
-      // If no dates are selected, room is only available if current operational status is available
-      if (!checkIn || !checkOut) {
-        return room.status === "available";
-      }
-
-      // Check-out must be strictly after check-in
-      if (checkOut <= checkIn) {
-        return false;
-      }
-
-      // If stay begins today or earlier, verify room is not occupied, cleaning, or in maintenance
-      if (checkIn <= today) {
-        if (room.status === "occupied" || room.status === "cleaning" || room.status === "maintenance") {
-          return false;
-        }
-      }
-
-      // Check maintenance schedule
-      if (room.status === "maintenance") {
-        const start = room.maintenanceStartDate || today;
-        const end = room.maintenanceEndDate;
-        if (end) {
-          if (start < checkOut && end > checkIn) {
-            return false;
-          }
-        } else {
-          if (start < checkOut) {
-            return false;
-          }
-        }
-      }
-
-      // Check existing active bookings for date overlap
-      const hasConflict = bookings.some((b) => {
-        if (b.status === "cancelled" || b.status === "checked_out") return false;
-        if (b.roomId !== room.id && b.roomNumber !== room.roomNumber) return false;
-        return b.checkInDate < checkOut && b.checkOutDate > checkIn;
-      });
-
-      return !hasConflict;
-    },
+    (room) => isRoomAvailableForDates(room, checkIn, checkOut, bookings),
     [bookings, checkIn, checkOut]
   );
 
@@ -210,7 +166,12 @@ export const RoomsPage = () => {
         ) : filteredRooms.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-8">
             {filteredRooms.map((room) => (
-              <RoomCard key={room.id} room={room} />
+              <RoomCard
+                key={room.id}
+                room={room}
+                checkIn={checkIn}
+                checkOut={checkOut}
+              />
             ))}
           </div>
         ) : (

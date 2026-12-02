@@ -21,6 +21,7 @@ import { useBooking } from "../context/BookingContext";
 import { formatCurrency } from "../utils/formatDate";
 import { calculateNights } from "../utils/calculateNights";
 import { HOTEL_INFO } from "../utils/initialData";
+import { isRoomAvailableForDates } from "../utils/roomAvailability";
 
 export const RoomDetailsPage = () => {
   const { id } = useParams();
@@ -40,59 +41,17 @@ export const RoomDetailsPage = () => {
 
   const nights = calculateNights(stayDates.checkIn, stayDates.checkOut);
 
-  // Check if room has conflicting bookings for these selected dates
-  const isRoomBookedForDates = useMemo(() => {
-    if (!room) return false;
-    return bookings.some((b) => {
-      if (b.status === "cancelled" || b.status === "checked_out") return false;
-      if (b.roomId !== room.id && b.roomNumber !== room.roomNumber) return false;
-      // Date overlap check
-      return b.checkInDate < stayDates.checkOut && b.checkOutDate > stayDates.checkIn;
-    });
-  }, [bookings, room, stayDates]);
-
   // Calculate availability for selected dates, decoupling current operational status from future dates
-  const isCurrentlyAvailable = useMemo(() => {
-    if (!room) return false;
-
-    const today = new Date().toISOString().split("T")[0];
-    const { checkIn, checkOut } = stayDates;
-
-    // When no dates are selected, room must be currently available
-    if (!checkIn || !checkOut) {
-      return room.status === "available";
-    }
-
-    // Check-out must be strictly after check-in
-    if (checkOut <= checkIn) {
-      return false;
-    }
-
-    // If stay starts today or earlier, verify room is not occupied, cleaning, or in maintenance
-    if (checkIn <= today) {
-      if (room.status === "occupied" || room.status === "cleaning" || room.status === "maintenance") {
-        return false;
-      }
-    }
-
-    // Check maintenance schedule
-    if (room.status === "maintenance") {
-      const start = room.maintenanceStartDate || today;
-      const end = room.maintenanceEndDate;
-      if (end) {
-        if (start < checkOut && end > checkIn) {
-          return false;
-        }
-      } else {
-        if (start < checkOut) {
-          return false;
-        }
-      }
-    }
-
-    // Check for conflicting active bookings
-    return !isRoomBookedForDates;
-  }, [room, stayDates, isRoomBookedForDates]);
+  const isCurrentlyAvailable = useMemo(
+    () =>
+      isRoomAvailableForDates(
+        room,
+        stayDates.checkIn,
+        stayDates.checkOut,
+        bookings
+      ),
+    [room, stayDates.checkIn, stayDates.checkOut, bookings]
+  );
 
   if (!room) {
     return (
