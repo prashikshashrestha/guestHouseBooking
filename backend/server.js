@@ -5,6 +5,12 @@ import dotenv from "dotenv";
 
 import pool from "./src/config/db.js";
 import authRoutes from "./src/routes/authRoutes.js";
+import foodRoutes from "./src/routes/foodRoutes.js";
+import foodItemRoutes from "./src/routes/foodItemRoutes.js";
+import foodOrderRoutes from "./src/routes/foodOrderRoutes.js";
+import expenseRoutes from "./src/routes/expenseRoutes.js";
+import websitePageRoutes from "./src/routes/websitePageRoutes.js";
+import websiteSectionRoutes from "./src/routes/websiteSectionRoutes.js";
 
 dotenv.config();
 
@@ -61,6 +67,16 @@ app.get("/api/health", async (req, res) => {
 
 // AUTHENTICATION ROUTES
 app.use("/api/auth", authRoutes);
+
+// FOOD MANAGEMENT ROUTES
+app.use("/api/food", foodRoutes);
+app.use("/api/food/items", foodItemRoutes);
+app.use("/api/food/orders", foodOrderRoutes);
+
+app.use("/api/expenses", expenseRoutes);
+
+app.use("/api/website/pages", websitePageRoutes);
+app.use("/api/website/sections", websiteSectionRoutes);
 
 // START SERVER
 const startServer = async () => {

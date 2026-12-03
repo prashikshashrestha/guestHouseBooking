@@ -1,44 +1,52 @@
-CREATE DATABASE IF NOT EXISTS guest_house_booking;
+
+-- ============================================================
+-- GUEST HOUSE BOOKING SYSTEM
+-- Complete Database Schema
+-- MySQL 8.0.16+
+-- ============================================================
+
+CREATE DATABASE IF NOT EXISTS guest_house_booking
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
 
 USE guest_house_booking;
 
 
--- =========================================================
+-- ============================================================
 -- 1. USERS
--- Admin, manager, receptionist and staff accounts
--- =========================================================
+-- Admin, manager, receptionist, staff and guest accounts
+-- ============================================================
 
-CREATE TABLE users (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
-    email VARCHAR(150) UNIQUE NOT NULL,
+    email VARCHAR(150) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
 
     role ENUM(
         'ADMIN',
         'MANAGER',
         'RECEPTIONIST',
-        'STAFF'
-    ) DEFAULT 'STAFF',
+        'STAFF',
+        'GUEST'
+    ) NOT NULL DEFAULT 'STAFF',
 
-    status ENUM(
-        'ACTIVE',
-        'INACTIVE'
-    ) DEFAULT 'ACTIVE',
+    status ENUM('ACTIVE', 'INACTIVE') DEFAULT 'ACTIVE',
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP
-);
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 2. GUESTS
--- Customer/guest information
--- =========================================================
+-- Guest personal information and registration profile
+-- ============================================================
 
-CREATE TABLE guests (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS guests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNIQUE NULL,
 
     name VARCHAR(150) NOT NULL,
     email VARCHAR(150),
@@ -50,21 +58,21 @@ CREATE TABLE guests (
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        ON UPDATE CURRENT_TIMESTAMP
-);
+        ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_guests_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE SET NULL
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 3. ROOM CATEGORIES
--- Example:
--- Single Room
--- Double Room
--- Deluxe Room
--- Suite
--- =========================================================
+-- ============================================================
 
-CREATE TABLE room_categories (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS room_categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     name VARCHAR(100) NOT NULL,
     description TEXT,
@@ -72,27 +80,25 @@ CREATE TABLE room_categories (
     price_per_night DECIMAL(10,2) NOT NULL,
     max_guests INT NOT NULL,
 
-    status ENUM(
-        'ACTIVE',
-        'INACTIVE'
-    ) DEFAULT 'ACTIVE',
+    status ENUM('ACTIVE', 'INACTIVE') DEFAULT 'ACTIVE',
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        ON UPDATE CURRENT_TIMESTAMP
-);
+        ON UPDATE CURRENT_TIMESTAMP,
+
+    CHECK (price_per_night >= 0),
+    CHECK (max_guests > 0)
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 4. ROOMS
--- Individual physical rooms
--- =========================================================
+-- ============================================================
 
-CREATE TABLE rooms (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS rooms (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
-    room_number VARCHAR(20) UNIQUE NOT NULL,
-
+    room_number VARCHAR(20) NOT NULL UNIQUE,
     category_id INT NOT NULL,
 
     floor INT,
@@ -109,37 +115,35 @@ CREATE TABLE rooms (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
 
-    FOREIGN KEY (category_id)
-        REFERENCES room_categories(id)
-);
+    CONSTRAINT fk_rooms_category
+        FOREIGN KEY (category_id)
+        REFERENCES room_categories(id),
+
+    INDEX idx_rooms_category (category_id),
+    INDEX idx_rooms_status (status)
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 5. AMENITIES
--- Example:
--- WiFi
--- TV
--- AC
--- Hot Water
--- Balcony
--- =========================================================
+-- ============================================================
 
-CREATE TABLE amenities (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS amenities (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     name VARCHAR(100) NOT NULL,
     description TEXT,
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 6. ROOM AMENITIES
 -- Many-to-many relationship between rooms and amenities
--- =========================================================
+-- ============================================================
 
-CREATE TABLE room_amenities (
+CREATE TABLE IF NOT EXISTS room_amenities (
     room_id INT NOT NULL,
     amenity_id INT NOT NULL,
 
@@ -152,57 +156,48 @@ CREATE TABLE room_amenities (
     FOREIGN KEY (amenity_id)
         REFERENCES amenities(id)
         ON DELETE CASCADE
-);
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 7. ROOM MEDIA
--- Stores image/video URLs or file paths
--- =========================================================
+-- ============================================================
 
-CREATE TABLE room_media (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS room_media (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     room_id INT NOT NULL,
 
-    media_type ENUM(
-        'IMAGE',
-        'VIDEO'
-    ) NOT NULL,
-
+    media_type ENUM('IMAGE', 'VIDEO') NOT NULL,
     media_url VARCHAR(500) NOT NULL,
 
     caption VARCHAR(255),
-
     is_primary BOOLEAN DEFAULT FALSE,
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (room_id)
         REFERENCES rooms(id)
-        ON DELETE CASCADE
-);
+        ON DELETE CASCADE,
+
+    INDEX idx_room_media_room (room_id)
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 8. BOOKINGS
--- Main booking information
--- =========================================================
+-- ============================================================
 
-CREATE TABLE bookings (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS bookings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     guest_id INT NOT NULL,
-
-    booking_reference VARCHAR(50) UNIQUE NOT NULL,
+    booking_reference VARCHAR(50) NOT NULL UNIQUE,
 
     check_in DATETIME NOT NULL,
     check_out DATETIME NOT NULL,
 
-    booking_source ENUM(
-        'ONLINE',
-        'OFFLINE'
-    ) NOT NULL,
+    booking_source ENUM('ONLINE', 'OFFLINE') NOT NULL,
 
     status ENUM(
         'PENDING',
@@ -214,10 +209,9 @@ CREATE TABLE bookings (
 
     special_request TEXT,
 
-    created_by INT,
+    created_by INT NULL,
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
 
@@ -225,19 +219,23 @@ CREATE TABLE bookings (
         REFERENCES guests(id),
 
     FOREIGN KEY (created_by)
-        REFERENCES users(id),
+        REFERENCES users(id)
+        ON DELETE SET NULL,
 
-    CHECK (check_out > check_in)
-);
+    CHECK (check_out > check_in),
+
+    INDEX idx_bookings_guest (guest_id),
+    INDEX idx_bookings_status (status),
+    INDEX idx_bookings_dates (check_in, check_out)
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 9. BOOKING ROOMS
--- Connects bookings with individual rooms
--- =========================================================
+-- ============================================================
 
-CREATE TABLE booking_rooms (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS booking_rooms (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     booking_id INT NOT NULL,
     room_id INT NOT NULL,
@@ -245,9 +243,7 @@ CREATE TABLE booking_rooms (
     number_of_guests INT DEFAULT 1,
 
     price_per_night DECIMAL(10,2) NOT NULL,
-
     number_of_nights INT NOT NULL,
-
     subtotal DECIMAL(10,2) NOT NULL,
 
     FOREIGN KEY (booking_id)
@@ -257,17 +253,24 @@ CREATE TABLE booking_rooms (
     FOREIGN KEY (room_id)
         REFERENCES rooms(id),
 
-    UNIQUE (booking_id, room_id)
-);
+    UNIQUE (booking_id, room_id),
+
+    CHECK (number_of_guests > 0),
+    CHECK (price_per_night >= 0),
+    CHECK (number_of_nights > 0),
+    CHECK (subtotal >= 0),
+
+    INDEX idx_booking_rooms_room (room_id)
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 10. PAYMENTS
--- Online/offline booking payments
--- =========================================================
+-- Booking payment records
+-- ============================================================
 
-CREATE TABLE payments (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS payments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     booking_id INT NOT NULL,
 
@@ -293,49 +296,43 @@ CREATE TABLE payments (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (booking_id)
-        REFERENCES bookings(id)
-);
+        REFERENCES bookings(id),
+
+    CHECK (amount > 0),
+
+    INDEX idx_payments_booking (booking_id),
+    INDEX idx_payments_status (payment_status)
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 11. FOOD CATEGORIES
--- Example:
--- Breakfast
--- Lunch
--- Dinner
--- Drinks
--- Snacks
--- =========================================================
+-- ============================================================
 
-CREATE TABLE food_categories (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS food_categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     name VARCHAR(100) NOT NULL,
 
-    status ENUM(
-        'ACTIVE',
-        'INACTIVE'
-    ) DEFAULT 'ACTIVE',
+    status ENUM('ACTIVE', 'INACTIVE') DEFAULT 'ACTIVE',
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 12. FOOD ITEMS
--- =========================================================
+-- ============================================================
 
-CREATE TABLE food_items (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS food_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     category_id INT NOT NULL,
 
     name VARCHAR(150) NOT NULL,
-
     description TEXT,
 
     price DECIMAL(10,2) NOT NULL,
-
     image_url VARCHAR(500),
 
     status ENUM(
@@ -344,33 +341,35 @@ CREATE TABLE food_items (
     ) DEFAULT 'AVAILABLE',
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
 
     FOREIGN KEY (category_id)
-        REFERENCES food_categories(id)
-);
+        REFERENCES food_categories(id),
+
+    CHECK (price >= 0),
+
+    INDEX idx_food_items_category (category_id),
+    INDEX idx_food_items_status (status)
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 13. FOOD ORDERS
--- Customer food order
--- =========================================================
+-- Supports room service and restaurant walk-ins
+-- ============================================================
 
-CREATE TABLE food_orders (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS food_orders (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
-    booking_id INT,
+    booking_id INT NULL,
+    guest_id INT NULL,
+    room_id INT NULL,
 
-    guest_id INT NOT NULL,
+    customer_name VARCHAR(150) NULL,
+    customer_phone VARCHAR(30) NULL,
 
-    room_id INT,
-
-    order_type ENUM(
-        'ROOM',
-        'RESTAURANT'
-    ) NOT NULL,
+    order_type ENUM('ROOM', 'RESTAURANT') NOT NULL,
 
     status ENUM(
         'PENDING',
@@ -386,37 +385,59 @@ CREATE TABLE food_orders (
     special_instruction TEXT,
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
 
     FOREIGN KEY (booking_id)
         REFERENCES bookings(id),
 
+    -- No ON DELETE SET NULL here.
+    -- This avoids the MySQL CHECK constraint conflict.
     FOREIGN KEY (guest_id)
         REFERENCES guests(id),
 
     FOREIGN KEY (room_id)
-        REFERENCES rooms(id)
-);
+        REFERENCES rooms(id),
+
+    CHECK (
+        (
+            order_type = 'ROOM'
+            AND booking_id IS NOT NULL
+            AND guest_id IS NOT NULL
+            AND room_id IS NOT NULL
+        )
+        OR
+        (
+            order_type = 'RESTAURANT'
+            AND room_id IS NULL
+            AND (
+                guest_id IS NOT NULL
+                OR customer_name IS NOT NULL
+            )
+        )
+    ),
+
+    CHECK (total_amount >= 0),
+
+    INDEX idx_food_orders_booking (booking_id),
+    INDEX idx_food_orders_guest (guest_id),
+    INDEX idx_food_orders_status (status)
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 14. FOOD ORDER ITEMS
--- Individual food items inside an order
--- =========================================================
+-- ============================================================
 
-CREATE TABLE food_order_items (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS food_order_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     order_id INT NOT NULL,
-
     food_item_id INT NOT NULL,
 
     quantity INT NOT NULL,
 
     unit_price DECIMAL(10,2) NOT NULL,
-
     subtotal DECIMAL(10,2) NOT NULL,
 
     FOREIGN KEY (order_id)
@@ -424,17 +445,22 @@ CREATE TABLE food_order_items (
         ON DELETE CASCADE,
 
     FOREIGN KEY (food_item_id)
-        REFERENCES food_items(id)
-);
+        REFERENCES food_items(id),
+
+    CHECK (quantity > 0),
+    CHECK (unit_price >= 0),
+    CHECK (subtotal >= 0),
+
+    INDEX idx_order_items_order (order_id)
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 15. EXPENSES
--- Additional expenses charged to a guest
--- =========================================================
+-- ============================================================
 
-CREATE TABLE expenses (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS expenses (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     booking_id INT NOT NULL,
 
@@ -446,40 +472,41 @@ CREATE TABLE expenses (
     ) NOT NULL,
 
     description VARCHAR(255),
-
     amount DECIMAL(10,2) NOT NULL,
 
-    reference_id INT,
+    reference_id INT NULL,
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (booking_id)
-        REFERENCES bookings(id)
-);
+        REFERENCES bookings(id),
+
+    CHECK (amount >= 0),
+
+    INDEX idx_expenses_booking (booking_id),
+    INDEX idx_expenses_type (expense_type)
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 16. INVOICES
--- Final bill generated during checkout
--- =========================================================
+-- One final invoice per booking
+-- ============================================================
 
-CREATE TABLE invoices (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS invoices (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     booking_id INT NOT NULL UNIQUE,
 
-    invoice_number VARCHAR(50) UNIQUE NOT NULL,
+    invoice_number VARCHAR(50) NOT NULL UNIQUE,
 
     subtotal DECIMAL(10,2) NOT NULL,
-
     tax DECIMAL(10,2) DEFAULT 0,
-
     discount DECIMAL(10,2) DEFAULT 0,
 
     total_amount DECIMAL(10,2) NOT NULL,
 
     paid_amount DECIMAL(10,2) DEFAULT 0,
-
     due_amount DECIMAL(10,2) DEFAULT 0,
 
     status ENUM(
@@ -488,45 +515,46 @@ CREATE TABLE invoices (
         'PAID'
     ) DEFAULT 'UNPAID',
 
-    issued_at DATETIME,
+    issued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (booking_id)
-        REFERENCES bookings(id)
-);
+        REFERENCES bookings(id),
+
+    CHECK (subtotal >= 0),
+    CHECK (tax >= 0),
+    CHECK (discount >= 0),
+    CHECK (total_amount >= 0),
+    CHECK (paid_amount >= 0),
+    CHECK (due_amount >= 0),
+
+    INDEX idx_invoices_status (status)
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 17. WEBSITE SETTINGS
--- Dynamic global website settings
--- =========================================================
+-- ============================================================
 
-CREATE TABLE website_settings (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS website_settings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
-    setting_key VARCHAR(100) UNIQUE NOT NULL,
-
+    setting_key VARCHAR(100) NOT NULL UNIQUE,
     setting_value TEXT,
 
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP
-);
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 18. WEBSITE PAGES
--- Dynamic pages such as:
--- About
--- Contact
--- Services
--- Gallery
--- =========================================================
+-- ============================================================
 
-CREATE TABLE website_pages (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS website_pages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     title VARCHAR(200) NOT NULL,
-
-    slug VARCHAR(200) UNIQUE NOT NULL,
+    slug VARCHAR(200) NOT NULL UNIQUE,
 
     content TEXT,
 
@@ -536,26 +564,22 @@ CREATE TABLE website_pages (
     ) DEFAULT 'DRAFT',
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP
-);
+) ENGINE=InnoDB;
 
 
--- =========================================================
+-- ============================================================
 -- 19. WEBSITE SECTIONS
--- Dynamic sections inside website pages
--- =========================================================
+-- ============================================================
 
-CREATE TABLE website_sections (
-    id INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS website_sections (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
     page_id INT NOT NULL,
 
     section_type VARCHAR(50),
-
     title VARCHAR(255),
-
     content TEXT,
 
     image_url VARCHAR(500),
@@ -571,5 +595,98 @@ CREATE TABLE website_sections (
 
     FOREIGN KEY (page_id)
         REFERENCES website_pages(id)
-        ON DELETE CASCADE
-);
+        ON DELETE CASCADE,
+
+    INDEX idx_website_sections_page (page_id)
+) ENGINE=InnoDB;
+
+
+-- ============================================================
+-- 20. INVOICE ITEMS
+-- Individual charges on the final invoice
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS invoice_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+
+    invoice_id INT NOT NULL,
+
+    description VARCHAR(255) NOT NULL,
+
+    quantity INT NOT NULL DEFAULT 1,
+
+    unit_price DECIMAL(10,2) NOT NULL,
+    line_total DECIMAL(10,2) NOT NULL,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (invoice_id)
+        REFERENCES invoices(id)
+        ON DELETE CASCADE,
+
+    CHECK (quantity > 0),
+    CHECK (unit_price >= 0),
+    CHECK (line_total >= 0),
+
+    INDEX idx_invoice_items_invoice (invoice_id)
+) ENGINE=InnoDB;
+
+
+-- ============================================================
+-- 21. PAYMENT TRANSACTIONS
+-- eSewa and Khalti transaction attempts
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS payment_transactions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+
+    payment_id INT NOT NULL,
+
+    provider ENUM(
+        'ESEWA',
+        'KHALTI'
+    ) NOT NULL,
+
+    merchant_reference VARCHAR(150) NOT NULL UNIQUE,
+
+    provider_transaction_id VARCHAR(150) NULL,
+
+    amount DECIMAL(10,2) NOT NULL,
+
+    status ENUM(
+        'INITIATED',
+        'PENDING',
+        'SUCCESS',
+        'FAILED',
+        'REFUNDED'
+    ) DEFAULT 'INITIATED',
+
+    verification_reference VARCHAR(255),
+
+    verified_at DATETIME,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (payment_id)
+        REFERENCES payments(id)
+        ON DELETE CASCADE,
+
+    CHECK (amount > 0),
+
+    UNIQUE KEY uq_provider_transaction (
+        provider,
+        provider_transaction_id
+    ),
+
+    INDEX idx_payment_transactions_payment (payment_id),
+    INDEX idx_payment_transactions_status (status)
+) ENGINE=InnoDB;
+
+
+-- ============================================================
+-- DATABASE CREATION COMPLETED
+-- ============================================================
+
+SHOW TABLES;
